@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Drawing;
+using System.Windows.Forms;
 
 namespace DoraCrap32;
 
@@ -9,7 +10,8 @@ public sealed class DesktopForm : Form
     private readonly Label status = new();
     private readonly Label dora = new();
     private bool speechEnabled = true;
-    private Point dragStart;
+    private Point dragScreenStart;
+    private Point doraStart;
     private bool dragging;
 
     public DesktopForm()
@@ -89,15 +91,17 @@ public sealed class DesktopForm : Form
     {
         if (e.Button != MouseButtons.Left) return;
         dragging = true;
-        dragStart = e.Location;
+        dragScreenStart = Cursor.Position;
+        doraStart = dora.Location;
         dora.BringToFront();
     }
 
     private void DoraMouseMove(object? sender, MouseEventArgs e)
     {
         if (!dragging) return;
-        var next = dora.Location;
-        next.Offset(e.X - dragStart.X, e.Y - dragStart.Y);
+        var cursor = Cursor.Position;
+        var next = doraStart;
+        next.Offset(cursor.X - dragScreenStart.X, cursor.Y - dragScreenStart.Y);
         next.X = Math.Clamp(next.X, 0, ClientSize.Width - dora.Width);
         next.Y = Math.Clamp(next.Y, 0, ClientSize.Height - dora.Height - 42);
         dora.Location = next;
@@ -117,9 +121,9 @@ public sealed class DesktopForm : Form
     private void DoraSays(string message)
     {
         status.Text = "Dora has something to say.";
+        Speak(message);
         using var dialog = new DoraDialog(message);
         dialog.ShowDialog(this);
-        Speak(message);
     }
 
     private void FakeCrash(string reason)
@@ -143,24 +147,27 @@ public sealed class DesktopForm : Form
         crash.Controls.Add(message);
         crash.Controls.Add(restart);
         crash.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) crash.Close(); };
-        crash.ShowDialog(this);
         Speak("A fatal error occurred. And it's your fault.");
+        crash.ShowDialog(this);
     }
 
     private void Speak(string message)
     {
         if (!speechEnabled) return;
-        try
+        _ = Task.Run(() =>
         {
-            var type = Type.GetTypeFromProgID("SAPI.SpVoice");
-            if (type is null) return;
-            dynamic voice = Activator.CreateInstance(type)!;
-            voice.Volume = 100;
-            voice.Rate = 0;
-            voice.Speak(message, 0);
-            System.Runtime.InteropServices.Marshal.FinalReleaseComObject(voice);
-        }
-        catch { /* SAPI is optional; text dialogue still works. */ }
+            try
+            {
+                var type = Type.GetTypeFromProgID("SAPI.SpVoice");
+                if (type is null) return;
+                dynamic voice = Activator.CreateInstance(type)!;
+                voice.Volume = 100;
+                voice.Rate = 0;
+                voice.Speak(message, 0);
+                System.Runtime.InteropServices.Marshal.FinalReleaseComObject(voice);
+            }
+            catch { /* SAPI is optional; text dialogue still works. */ }
+        });
     }
 
     private void OpenWeather()
