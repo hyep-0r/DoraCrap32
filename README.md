@@ -9,7 +9,7 @@ A harmless Windows desktop parody of a terrible operating system. It is an ordin
 - Full-screen in-app fake crash screen
 - Dora Browse: fictional offline internet on the imaginary DoraWifi network
 - Dora Paint: drawing canvas, colors, clear, and PNG export
-- Dora Games: Minecraft 2 block sandbox and Dora Roll obstacle game
+- Dora Games: Minecraft 2 is a Dora Roll prank; Boots Clicker, Find the Backpack, and Swiper Says are playable mini-games
 - Weather, Notes, Maps gag, Virus Protection, Preferences, File Explorer gag, and Uninstall gag
 - Ctrl+Shift+Esc triggers Dora's Task Manager complaint
 
