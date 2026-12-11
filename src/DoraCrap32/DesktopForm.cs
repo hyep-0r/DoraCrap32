@@ -35,7 +35,7 @@ public sealed class DesktopForm : Form
         status.Text="DoraWifi: connected (fake)";status.ForeColor=Color.White;status.AutoSize=true;status.Location=new Point(100,11);taskbar.Controls.Add(status);
         taskbar.Controls.Add(new Label{Text="12:00 PM",ForeColor=Color.White,AutoSize=true,Anchor=AnchorStyles.Top|AnchorStyles.Right,Location=new Point(1000,11)});
         KeyDown+=(_,e)=>{if(e.Control&&e.Shift&&e.KeyCode==Keys.Escape)DoraSays("YOU DON'T TRUST ME? WHY ARE YOU OPENING TASK MANAGER?");};
-        Shown+=(_,_)=>DoraSays("Hi! I'm Dora. Welcome to my operating system. Don't change anything.");
+        Shown+=(_,_)=>{status.Text="Dora: Welcome. Do not touch anything.";Speak("Hi! I am Dora. Welcome to my operating system. Do not change anything.");};
     }
     private void DoraMouseDown(object? s,MouseEventArgs e){if(e.Button!=MouseButtons.Left)return;dragging=true;dragScreenStart=Cursor.Position;doraStart=dora.Location;dora.BringToFront();}
     private void DoraMouseMove(object? s,MouseEventArgs e){if(!dragging)return;var p=doraStart;var c=Cursor.Position;p.Offset(c.X-dragScreenStart.X,c.Y-dragScreenStart.Y);p.X=Math.Clamp(p.X,0,ClientSize.Width-dora.Width);p.Y=Math.Clamp(p.Y,0,ClientSize.Height-dora.Height-42);dora.Location=p;}
