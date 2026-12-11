@@ -1,18 +1,16 @@
 using System.Diagnostics;
 using System.Drawing;
-using System.Runtime.InteropServices;
 
 namespace DoraCrap32;
 
 public sealed class DesktopForm : Form
 {
     private readonly FlowLayoutPanel icons = new();
-    private readonly Label clock = new();
     private readonly Label status = new();
-    private readonly System.Windows.Forms.Timer clockTimer = new();
-    private readonly HashSet<string> rudeWords = new(StringComparer.OrdinalIgnoreCase)
-        { "sucks", "stupid", "idiot", "hate", "trash", "crap", "terrible", "bad" };
-    private bool doraIsTalking;
+    private readonly Label dora = new();
+    private bool speechEnabled = true;
+    private Point dragStart;
+    private bool dragging;
 
     public DesktopForm()
     {
@@ -24,17 +22,10 @@ public sealed class DesktopForm : Form
         Font = new Font("Segoe UI", 10);
         KeyPreview = true;
 
-        var title = new Label {
-            Text = "DoraCrap32", AutoSize = true, ForeColor = Color.White,
-            Font = new Font("Segoe UI", 25, FontStyle.Bold), Location = new Point(28, 22)
-        };
-        Controls.Add(title);
-
-        var subtitle = new Label {
-            Text = "The operating system that barely operates.", AutoSize = true,
-            ForeColor = Color.White, Location = new Point(32, 68)
-        };
-        Controls.Add(subtitle);
+        Controls.Add(new Label { Text = "DoraCrap32", AutoSize = true, ForeColor = Color.White,
+            Font = new Font("Segoe UI", 25, FontStyle.Bold), Location = new Point(28, 22) });
+        Controls.Add(new Label { Text = "The operating system that barely operates.", AutoSize = true,
+            ForeColor = Color.White, Location = new Point(32, 68) });
 
         icons.Location = new Point(28, 125);
         icons.Size = new Size(780, 440);
@@ -44,28 +35,32 @@ public sealed class DesktopForm : Form
         icons.Padding = new Padding(4);
         Controls.Add(icons);
 
-        AddApp("🌐", "Dora Browse", () => OpenBrowser());
-        AddApp("🌦", "Weather", () => OpenWeather());
-        AddApp("📝", "Notes", () => OpenNotes());
+        AddApp("🌐", "Dora Browse", () => new BrowserWindow().Show(this));
+        AddApp("🌦", "Weather", OpenWeather);
+        AddApp("📝", "Notes", OpenNotes);
         AddApp("🗺", "Maps", () => FakeCrash("maps.exe is not a valid DoraCrap32 application."));
-        AddApp("🎨", "Paint", () => LaunchPaint());
+        AddApp("🎨", "Paint", LaunchPaint);
         AddApp("🛡", "Virus Protection", () => DoraSays("Your computer is 100% safe. I checked by looking at it."));
-        AddApp("⚙", "Preferences", () => OpenPreferences());
+        AddApp("⚙", "Preferences", OpenPreferences);
         AddApp("📁", "File Explorer", () => DoraSays("Files? What files? I don't see any files."));
         AddApp("❌", "Uninstall Dora", () => DoraSays("No. I live here now."));
 
-        var dora = new Label {
-            Text = "DORA\n(ADMINISTRATOR\nOF EVERYTHING)", AutoSize = false,
-            TextAlign = ContentAlignment.MiddleCenter, BackColor = Color.FromArgb(235, 255, 214),
-            ForeColor = Color.DarkRed, Font = new Font("Segoe UI", 15, FontStyle.Bold),
-            Size = new Size(240, 150), Location = new Point(825, 150),
-            BorderStyle = BorderStyle.FixedSingle
-        };
+        dora.Text = "DORA\n(DRAG ME AROUND)\nADMINISTRATOR OF EVERYTHING";
+        dora.AutoSize = false;
+        dora.TextAlign = ContentAlignment.MiddleCenter;
+        dora.BackColor = Color.FromArgb(235, 255, 214);
+        dora.ForeColor = Color.DarkRed;
+        dora.Font = new Font("Segoe UI", 13, FontStyle.Bold);
+        dora.Size = new Size(240, 150);
+        dora.Location = new Point(825, 150);
+        dora.BorderStyle = BorderStyle.FixedSingle;
+        dora.Cursor = Cursors.SizeAll;
+        dora.MouseDown += DoraMouseDown;
+        dora.MouseMove += DoraMouseMove;
+        dora.MouseUp += (_, _) => dragging = false;
         Controls.Add(dora);
 
-        var taskbar = new Panel {
-            Dock = DockStyle.Bottom, Height = 42, BackColor = Color.FromArgb(28, 28, 38)
-        };
+        var taskbar = new Panel { Dock = DockStyle.Bottom, Height = 42, BackColor = Color.FromArgb(28, 28, 38) };
         Controls.Add(taskbar);
         var start = new Button { Text = "Dora", FlatStyle = FlatStyle.Flat, ForeColor = Color.White,
             BackColor = Color.FromArgb(55, 55, 70), Location = new Point(5, 5), Size = new Size(80, 32) };
@@ -79,17 +74,9 @@ public sealed class DesktopForm : Form
         status.Location = new Point(100, 11);
         taskbar.Controls.Add(status);
 
-        clock.Text = "12:00 PM";
-        clock.ForeColor = Color.White;
-        clock.AutoSize = true;
-        clock.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        clock.Location = new Point(1000, 11);
+        var clock = new Label { Text = "12:00 PM", ForeColor = Color.White, AutoSize = true,
+            Anchor = AnchorStyles.Top | AnchorStyles.Right, Location = new Point(1000, 11) };
         taskbar.Controls.Add(clock);
-
-        // Intentionally frozen clock, because Dora considers time optional.
-        clockTimer.Interval = 1000;
-        clockTimer.Tick += (_, _) => { };
-        clockTimer.Start();
 
         KeyDown += (_, e) => {
             if (e.Control && e.Shift && e.KeyCode == Keys.Escape)
@@ -98,15 +85,30 @@ public sealed class DesktopForm : Form
         Shown += (_, _) => DoraSays("Hi! I'm Dora. Welcome to my operating system. Don't change anything.");
     }
 
+    private void DoraMouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        dragging = true;
+        dragStart = e.Location;
+        dora.BringToFront();
+    }
+
+    private void DoraMouseMove(object? sender, MouseEventArgs e)
+    {
+        if (!dragging) return;
+        var next = dora.Location;
+        next.Offset(e.X - dragStart.X, e.Y - dragStart.Y);
+        next.X = Math.Clamp(next.X, 0, ClientSize.Width - dora.Width);
+        next.Y = Math.Clamp(next.Y, 0, ClientSize.Height - dora.Height - 42);
+        dora.Location = next;
+    }
+
     private void AddApp(string symbol, string name, Action action)
     {
-        var button = new Button {
-            Text = symbol + Environment.NewLine + name,
-            TextAlign = ContentAlignment.MiddleCenter,
-            Size = new Size(125, 88), Margin = new Padding(4),
-            BackColor = Color.FromArgb(240, 245, 255),
-            FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9)
-        };
+        var button = new Button { Text = symbol + Environment.NewLine + name,
+            TextAlign = ContentAlignment.MiddleCenter, Size = new Size(125, 88),
+            Margin = new Padding(4), BackColor = Color.FromArgb(240, 245, 255),
+            FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9) };
         button.FlatAppearance.BorderColor = Color.FromArgb(30, 75, 120);
         button.Click += (_, _) => action();
         icons.Controls.Add(button);
@@ -124,55 +126,41 @@ public sealed class DesktopForm : Form
     {
         using var crash = new Form {
             Text = "DoraCrap32 — CRITICAL DORA ERROR",
-            StartPosition = FormStartPosition.CenterParent,
-            ClientSize = new Size(620, 300), BackColor = Color.DarkRed,
-            ForeColor = Color.White, FormBorderStyle = FormBorderStyle.FixedDialog,
-            MaximizeBox = false, MinimizeBox = false
+            StartPosition = FormStartPosition.Manual,
+            Bounds = Screen.FromControl(this).Bounds,
+            FormBorderStyle = FormBorderStyle.None,
+            WindowState = FormWindowState.Maximized,
+            BackColor = Color.DarkRed, ForeColor = Color.White,
+            KeyPreview = true, ShowInTaskbar = true
         };
-        var text = new Label {
-            Dock = DockStyle.Fill, Padding = new Padding(28),
-            TextAlign = ContentAlignment.MiddleLeft,
-            Font = new Font("Consolas", 14, FontStyle.Bold),
-            Text = ":(\r\n\r\nYOUR DORACRAP32 SESSION HAS BEEN OFFENDED\r\n\r\n" + reason +
-                   "\r\n\r\nError code: DORA_000000_NOT_MY_FAULT"
-        };
-        var ok = new Button { Text = "Restart Dora (not Windows)", Dock = DockStyle.Bottom, Height = 45 };
-        ok.Click += (_, _) => crash.Close();
-        crash.Controls.Add(text);
-        crash.Controls.Add(ok);
+        var message = new Label { Dock = DockStyle.Fill, Padding = new Padding(70),
+            TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Consolas", 20, FontStyle.Bold),
+            Text = ": (\r\n\r\nYOUR DORACRAP32 SESSION HAS BEEN OFFENDED\r\n\r\n" + reason +
+                   "\r\n\r\nError code: DORA_000000_NOT_MY_FAULT" };
+        var restart = new Button { Text = "Restart Dora (not Windows)", Dock = DockStyle.Bottom, Height = 64,
+            Font = new Font("Segoe UI", 13, FontStyle.Bold) };
+        restart.Click += (_, _) => crash.Close();
+        crash.Controls.Add(message);
+        crash.Controls.Add(restart);
+        crash.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) crash.Close(); };
         crash.ShowDialog(this);
         Speak("A fatal error occurred. And it's your fault.");
     }
 
     private void Speak(string message)
     {
-        if (doraIsTalking) return;
+        if (!speechEnabled) return;
         try
         {
-            doraIsTalking = true;
             var type = Type.GetTypeFromProgID("SAPI.SpVoice");
             if (type is null) return;
             dynamic voice = Activator.CreateInstance(type)!;
-            voice.Speak(message, 1);
-            Marshal.FinalReleaseComObject(voice);
+            voice.Volume = 100;
+            voice.Rate = 0;
+            voice.Speak(message, 0);
+            System.Runtime.InteropServices.Marshal.FinalReleaseComObject(voice);
         }
-        catch { /* Speech is optional; the app remains usable without it. */ }
-        finally { doraIsTalking = false; }
-    }
-
-    private void OpenBrowser()
-    {
-        using var form = MakeWindow("Dora Browse", 650, 420);
-        var address = new TextBox { Dock = DockStyle.Top, Text = "https://www.google.com" };
-        var go = new Button { Text = "Go (I guess)", Dock = DockStyle.Top, Height = 38 };
-        var note = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
-            Text = "Dora Browse has no back button.\r\nIt barely has a front button." };
-        go.Click += (_, _) => {
-            try { Process.Start(new ProcessStartInfo(address.Text) { UseShellExecute = true }); }
-            catch { DoraSays("That internet address is probably illegal."); }
-        };
-        form.Controls.Add(note); form.Controls.Add(go); form.Controls.Add(address);
-        form.ShowDialog(this);
+        catch { /* SAPI is optional; text dialogue still works. */ }
     }
 
     private void OpenWeather()
@@ -193,9 +181,11 @@ public sealed class DesktopForm : Form
         var output = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
             Text = "You may write exactly one word. Don't get ambitious." };
         save.Click += (_, _) => {
-            if (entry.Text.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > 1)
+            if (entry.Text.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > 1) {
+                form.Hide();
                 FakeCrash("Dora Notes detected more than one word. Unacceptable.");
-            else output.Text = "Saved: " + entry.Text.Trim();
+                form.Show();
+            } else output.Text = "Saved: " + entry.Text.Trim();
         };
         form.Controls.Add(output); form.Controls.Add(save); form.Controls.Add(entry); form.ShowDialog(this);
     }
@@ -203,11 +193,15 @@ public sealed class DesktopForm : Form
     private void OpenPreferences()
     {
         using var form = MakeWindow("Dora Preferences", 430, 250);
+        var speech = new CheckBox { Text = "Dora is allowed to speak (Windows SAPI)",
+            Checked = speechEnabled, Dock = DockStyle.Top, Height = 48, Padding = new Padding(12) };
+        speech.CheckedChanged += (_, _) => speechEnabled = speech.Checked;
+        var test = new Button { Text = "Test voice", Dock = DockStyle.Top, Height = 48 };
+        test.Click += (_, _) => Speak("Testing. I sound amazing. You're welcome.");
         var wallpaper = new Button { Text = "Change wallpaper", Dock = DockStyle.Top, Height = 48 };
-        var sound = new Button { Text = "Turn Dora voice off", Dock = DockStyle.Top, Height = 48 };
         wallpaper.Click += (_, _) => DoraSays("No. This wallpaper is my brand.");
-        sound.Click += (_, _) => DoraSays("I'M SORRY, DID YOU SAY SOMETHING?");
-        form.Controls.Add(sound); form.Controls.Add(wallpaper); form.ShowDialog(this);
+        form.Controls.Add(wallpaper); form.Controls.Add(test); form.Controls.Add(speech);
+        form.ShowDialog(this);
     }
 
     private void LaunchPaint()
