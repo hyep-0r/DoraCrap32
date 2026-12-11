@@ -8,78 +8,195 @@ public sealed class GameHubWindow : Form
     public GameHubWindow()
     {
         Text = "Dora Games";
-        Size = new Size(620, 420);
+        ClientSize = new Size(620, 520);
         StartPosition = FormStartPosition.CenterParent;
-        var title = new Label { Text = "DORA GAMES", Dock = DockStyle.Top, Height = 70,
-            TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 24, FontStyle.Bold) };
-        var minecraft = new Button { Text = "Minecraft 2\r\nMine blocks. Place blocks. Sue Mojang.", Dock = DockStyle.Top, Height = 105 };
-        var roll = new Button { Text = "Dora Roll\r\nA rolling ball game. Dora claims she invented gravity.", Dock = DockStyle.Top, Height = 105 };
-        minecraft.Click += (_, _) => new MinecraftTwoWindow().Show(this);
-        roll.Click += (_, _) => new DoraRollWindow().Show(this);
-        Controls.Add(roll); Controls.Add(minecraft); Controls.Add(title);
-    }
-}
+        BackColor = Color.FromArgb(255, 245, 220);
 
-internal sealed class MinecraftTwoWindow : Form
-{
-    private readonly WorldPanel world = new() { Dock = DockStyle.Fill };
-    public MinecraftTwoWindow()
-    {
-        Text = "Minecraft 2 — legally distinct block game";
-        Size = new Size(720, 620); StartPosition = FormStartPosition.CenterParent;
-        Controls.Add(world);
-        KeyPreview = true;
-        KeyDown += (_, e) => {
-            if (e.KeyCode == Keys.Left || e.KeyCode == Keys.A) world.Move(-1, 0);
-            if (e.KeyCode == Keys.Right || e.KeyCode == Keys.D) world.Move(1, 0);
-            if (e.KeyCode == Keys.Up || e.KeyCode == Keys.W) world.Move(0, -1);
-            if (e.KeyCode == Keys.Down || e.KeyCode == Keys.S) world.Move(0, 1);
+        var title = new Label
+        {
+            Text = "DORA GAMES\r\nFour games. Zero quality assurance.",
+            Dock = DockStyle.Top, Height = 92, TextAlign = ContentAlignment.MiddleCenter,
+            Font = new Font("Segoe UI", 20, FontStyle.Bold)
         };
+        Controls.Add(title);
+
+        var list = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, Padding = new Padding(18),
+            FlowDirection = FlowDirection.TopDown, WrapContents = false,
+            AutoScroll = true
+        };
+        Controls.Add(list);
+        list.BringToFront();
+
+        AddGame("Minecraft 2", "The sequel nobody asked for. Definitely real.", () => new DoraRollWindow().Show(this));
+        AddGame("Dora Roll", "Click here for a totally normal game. Trust me.", () => new DoraRollWindow().Show(this));
+        AddGame("Boots Clicker", "Click Boots. That's the entire game.", () => new BootsClickerWindow().Show(this));
+        AddGame("Find the Backpack", "Find Dora's backpack. It is probably not where you left it.", () => new BackpackHuntWindow().Show(this));
+        AddGame("Swiper Says", "A reaction game made by someone who hates reaction games.", () => new SwiperSaysWindow().Show(this));
+        
+        void AddGame(string name, string description, Action launch)
+        {
+            var button = new Button
+            {
+                Text = name + Environment.NewLine + description,
+                Width = 550, Height = 68, TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font("Segoe UI", 10, FontStyle.Bold), Margin = new Padding(4)
+            };
+            button.Click += (_, _) => launch();
+            list.Controls.Add(button);
+        }
     }
 }
 
-internal sealed class WorldPanel : Panel
-{
-    private readonly int[,] blocks = new int[22, 17];
-    private int px = 8, py = 6;
-    public WorldPanel() { DoubleBuffered = true; for (int x=0;x<22;x++) for (int y=0;y<17;y++) blocks[x,y] = y > 11 ? 1 : 0; MouseClick += (_, e) => { int x=e.X/30, y=e.Y/30; if(x>=0&&x<22&&y>=0&&y<17) { blocks[x,y] = blocks[x,y] == 0 ? 1 : 0; Invalidate(); } }; }
-    public void Move(int x, int y) { px=Math.Clamp(px+x,0,21); py=Math.Clamp(py+y,0,16); Invalidate(); }
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        base.OnPaint(e); var g=e.Graphics;
-        for(int x=0;x<22;x++) for(int y=0;y<17;y++) { var r=new Rectangle(x*30,y*30,30,30); using var b=new SolidBrush(blocks[x,y]==1?Color.ForestGreen:Color.LightSkyBlue); g.FillRectangle(b,r); g.DrawRectangle(Pens.Gray,r); }
-        using var player=new SolidBrush(Color.OrangeRed); g.FillEllipse(player,px*30+4,py*30+4,22,22);
-        g.DrawString("WASD / arrows to move • click blocks to mine/place • Dora says this is Minecraft 2", SystemFonts.DefaultFont, Brushes.Black, 8, 8);
-    }
-}
-
+// Minecraft 2 is a fake listing. Launching it sends the user straight into Dora Roll.
 internal sealed class DoraRollWindow : Form
 {
-    private readonly RollPanel game = new() { Dock = DockStyle.Fill };
-    private readonly System.Windows.Forms.Timer timer = new() { Interval = 25 };
+    private readonly System.Windows.Forms.Timer revealTimer = new() { Interval = 900 };
+    private readonly Label headline = new();
+    private readonly DoraAvatar dora = new();
+    private bool revealed;
+
     public DoraRollWindow()
     {
-        Text = "Dora Roll"; Size = new Size(760, 420); StartPosition = FormStartPosition.CenterParent;
-        Controls.Add(game); KeyPreview = true;
-        KeyDown += (_, e) => { if (e.KeyCode == Keys.Space) game.Jump(); };
-        timer.Tick += (_, _) => game.Step(); timer.Start();
-        FormClosed += (_, _) => timer.Stop();
+        Text = "Dora Roll";
+        StartPosition = FormStartPosition.CenterScreen;
+        ClientSize = new Size(820, 560);
+        BackColor = Color.Black;
+        ForeColor = Color.White;
+
+        headline.Dock = DockStyle.Top;
+        headline.Height = 100;
+        headline.TextAlign = ContentAlignment.MiddleCenter;
+        headline.Font = new Font("Segoe UI", 25, FontStyle.Bold);
+        headline.Text = "Loading Dora Roll...";
+        Controls.Add(headline);
+
+        dora.Size = new Size(320, 360);
+        dora.Location = new Point(250, 110);
+        dora.Visible = false;
+        Controls.Add(dora);
+
+        var footer = new Label
+        {
+            Text = "DoraWifi Premium • 0 Mbps • 100% Dora",
+            Dock = DockStyle.Bottom, Height = 38,
+            TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = Color.LightGray
+        };
+        Controls.Add(footer);
+
+        revealTimer.Tick += (_, _) => Reveal();
+        revealTimer.Start();
+        Shown += (_, _) => revealTimer.Start();
+        FormClosed += (_, _) => revealTimer.Stop();
+    }
+
+    private void Reveal()
+    {
+        if (revealed) return;
+        revealed = true;
+        revealTimer.Stop();
+        BackColor = Color.FromArgb(45, 0, 65);
+        headline.Text = "YOU'VE BEEN DORA-ROLLED";
+        dora.Visible = true;
+        dora.BringToFront();
+        Speak("Surprise. You've been Dora rolled. Did you really think Minecraft 2 was real?");
+    }
+
+    private static void Speak(string message)
+    {
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var type = Type.GetTypeFromProgID("SAPI.SpVoice");
+                if (type is null) return;
+                dynamic voice = Activator.CreateInstance(type)!;
+                voice.Volume = 100;
+                voice.Rate = 0;
+                voice.Speak(message, 0);
+                System.Runtime.InteropServices.Marshal.FinalReleaseComObject(voice);
+            }
+            catch { }
+        });
     }
 }
 
-internal sealed class RollPanel : Panel
+internal sealed class BootsClickerWindow : Form
 {
-    private float ballY=230, velocity=0, obstacleX=700;
-    private bool jumping;
-    private int score;
-    public RollPanel() { DoubleBuffered=true; BackColor=Color.LightSkyBlue; }
-    public void Jump() { if(!jumping) { velocity=-12; jumping=true; } }
-    public void Step() { velocity+=0.55f; ballY+=velocity; if(ballY>=230){ballY=230;velocity=0;jumping=false;} obstacleX-=7; if(obstacleX< -30){obstacleX=Width+30;score++;} if(obstacleX<105&&obstacleX>55&&ballY>185){obstacleX=Width+30;score=0;} Invalidate(); }
-    protected override void OnPaint(PaintEventArgs e)
+    private int clicks;
+    private readonly Label count = new() { Dock = DockStyle.Top, Height = 70, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 18, FontStyle.Bold) };
+
+    public BootsClickerWindow()
     {
-        base.OnPaint(e); var g=e.Graphics; g.FillRectangle(Brushes.ForestGreen,0,260,Width,Height-260);
-        g.FillEllipse(Brushes.DarkOrange,65,(int)ballY,42,42); g.FillRectangle(Brushes.DarkRed,(int)obstacleX,220,28,40);
-        g.DrawString("SPACE = jump   •   Avoid the Dora-shaped obstacles   •   Score: "+score, new Font("Segoe UI",12,FontStyle.Bold), Brushes.Black, 18, 18);
-        g.DrawString("DORA ROLL", new Font("Segoe UI",22,FontStyle.Bold), Brushes.DarkRed, 18, 55);
+        Text = "Boots Clicker";
+        ClientSize = new Size(420, 300);
+        StartPosition = FormStartPosition.CenterParent;
+        count.Text = "Boots has been clicked 0 times";
+        var click = new Button { Text = "CLICK BOOTS", Dock = DockStyle.Fill, Font = new Font("Segoe UI", 22, FontStyle.Bold), BackColor = Color.Orange };
+        click.Click += (_, _) => { clicks++; count.Text = $"Boots has been clicked {clicks} times"; click.Text = clicks % 10 == 0 ? "STOP CLICKING ME" : "CLICK BOOTS"; };
+        Controls.Add(click);
+        Controls.Add(count);
+    }
+}
+
+internal sealed class BackpackHuntWindow : Form
+{
+    private readonly Random random = new();
+    private int target;
+    private int attempts;
+    private readonly Label info = new() { Dock = DockStyle.Top, Height = 55, TextAlign = ContentAlignment.MiddleCenter, Text = "Dora lost her backpack. Find it." };
+
+    public BackpackHuntWindow()
+    {
+        Text = "Find the Backpack";
+        ClientSize = new Size(500, 430);
+        StartPosition = FormStartPosition.CenterParent;
+        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 3, Padding = new Padding(12) };
+        for (int i = 0; i < 3; i++) { grid.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33f)); grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f)); }
+        target = random.Next(9);
+        for (int i = 0; i < 9; i++)
+        {
+            int cell = i;
+            var b = new Button { Text = "?", Dock = DockStyle.Fill, Font = new Font("Segoe UI", 20, FontStyle.Bold), Margin = new Padding(5) };
+            b.Click += (_, _) =>
+            {
+                if (cell == target) { b.Text = "🎒"; info.Text = $"You found it in {attempts + 1} tries. Dora claims she put it there."; foreach (Control c in grid.Controls) c.Enabled = false; }
+                else { attempts++; b.Text = "❌"; b.Enabled = false; info.Text = $"Not there. Attempts: {attempts}"; }
+            };
+            grid.Controls.Add(b, i % 3, i / 3);
+        }
+        Controls.Add(grid);
+        Controls.Add(info);
+    }
+}
+
+internal sealed class SwiperSaysWindow : Form
+{
+    private readonly Label prompt = new() { Dock = DockStyle.Top, Height = 90, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 16, FontStyle.Bold), Text = "Wait for SWIPE!" };
+    private readonly Button swipe = new() { Text = "SWIPE", Dock = DockStyle.Fill, Font = new Font("Segoe UI", 25, FontStyle.Bold) };
+    private readonly System.Windows.Forms.Timer timer = new() { Interval = 1800 };
+    private bool ready;
+    private int score;
+
+    public SwiperSaysWindow()
+    {
+        Text = "Swiper Says";
+        ClientSize = new Size(420, 300);
+        StartPosition = FormStartPosition.CenterParent;
+        Controls.Add(swipe);
+        Controls.Add(prompt);
+        swipe.Click += (_, _) =>
+        {
+            if (!ready) { score = 0; prompt.Text = "TOO EARLY. SWIPER GOT YOU."; }
+            else { score++; prompt.Text = $"Good. Score: {score}. Wait again..."; }
+            ready = false;
+            timer.Stop();
+            timer.Start();
+        };
+        timer.Tick += (_, _) => { timer.Stop(); ready = true; prompt.Text = "NOW! SWIPE!"; };
+        Shown += (_, _) => timer.Start();
+        FormClosed += (_, _) => timer.Stop();
     }
 }
