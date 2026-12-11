@@ -17,7 +17,7 @@ public sealed class DesktopForm : Form
         MinimumSize=new Size(850,540);BackColor=Color.FromArgb(0,105,164);Font=new Font("Segoe UI",10);KeyPreview=true;
         Controls.Add(new Label{Text="DoraCrap32",AutoSize=true,ForeColor=Color.White,Font=new Font("Segoe UI",25,FontStyle.Bold),Location=new Point(28,22)});
         Controls.Add(new Label{Text="The operating system that barely operates.",AutoSize=true,ForeColor=Color.White,Location=new Point(32,68)});
-        icons.Location=new Point(28,125);icons.Size=new Size(780,440);icons.BackColor=Color.Transparent;icons.WrapContents=true;icons.FlowDirection=FlowDirection.TopDown;icons.Padding=new Padding(4);Controls.Add(icons);
+        icons.Location=new Point(28,125);icons.Size=new Size(780,440);icons.BackColor=Color.FromArgb(0,105,164);icons.WrapContents=true;icons.FlowDirection=FlowDirection.TopDown;icons.Padding=new Padding(4);Controls.Add(icons);
         AddApp("🌐","Dora Browse",()=>new BrowserWindow().Show(this));
         AddApp("🎨","Dora Paint",()=>new DoraPaintWindow().Show(this));
         AddApp("🎮","Dora Games",()=>new GameHubWindow().Show(this));
@@ -50,7 +50,7 @@ public sealed class DesktopForm : Form
 }
 internal sealed class DoraAvatar:Control
 {
-    public DoraAvatar(){DoubleBuffered=true;BackColor=Color.Transparent;}
+    public DoraAvatar(){DoubleBuffered=true;BackColor=Color.FromArgb(0,105,164);}
     protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         using var hair=new SolidBrush(Color.FromArgb(65,35,25));using var skin=new SolidBrush(Color.FromArgb(232,174,133));using var shirt=new SolidBrush(Color.FromArgb(235,75,105));using var shorts=new SolidBrush(Color.FromArgb(255,210,60));using var white=new SolidBrush(Color.White);using var dark=new SolidBrush(Color.FromArgb(45,30,25));
         g.FillEllipse(hair,48,8,118,125);g.FillEllipse(skin,63,28,88,100);g.FillEllipse(hair,45,35,38,95);g.FillEllipse(hair,132,35,38,95);
